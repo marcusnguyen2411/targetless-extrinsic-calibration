@@ -1,0 +1,8 @@
+/build/
+/install/
+/log/
+/.venv/
+/.venv-ros/
+__pycache__/
+.pytest_cache/
+*.py[cod]

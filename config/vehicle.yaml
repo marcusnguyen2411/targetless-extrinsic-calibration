@@ -1,0 +1,69 @@
+# Single-camera starter profile (no URDF or TF tree required).
+# Copy this file into your rig/bringup package and update:
+#   1. `lidar_topic` and each camera's `cloud_topic`
+#   2. `camera_names` and matching entries under `cameras`
+#   3. `extrinsics_file` (use a distinct path per rig or experiment)
+#
+# The wildcard `/**/lidar_camera_registration` matches the node under any ROS
+# launch namespace (for example `/lidar_camera_registration` or `/robot1/lidar_camera_registration`).
+/**/lidar_camera_registration:
+  ros__parameters:
+    # Reference LiDAR PointCloud2 topic (XYZ in meters). All cameras align to this frame.
+    lidar_topic: lidar/points
+
+    # List of camera identifiers. Each name must have a matching block under `cameras`
+    # below, must be unique, and cannot be "lidar".
+    camera_names: [stereo]
+    cameras:
+      stereo:
+        # Depth-camera PointCloud2 topic (XYZ in meters, rigidly attached to the camera).
+        cloud_topic: stereo/depth/points
+        # Optional upright camera link used for cropping/walls. If left empty,
+        # cropping uses the cloud's own header.frame_id axes (optical frames
+        # usually use +Z for forward depth, not +X).
+        # body_frame: stereo_link
+        crop_enabled: false
+        # Display color [R, G, B] (0-255) for RViz overlay and calibration_input/stereo.
+        rgb: [40, 160, 255]
+
+    # Prefix for RViz topics (<prefix>/registered_points and <prefix>/calibration_input/<name>).
+    # Relative ROS names automatically resolve inside the launch namespace.
+    output_topic_prefix: lidar_camera_calibration
+    # Where accepted camera-to-LiDAR 4x4 transforms and frame IDs are saved as YAML.
+    extrinsics_file: "~/.ros/lidar_camera_calibration/stereo_extrinsics.yaml"
+    # Standalone mode: save YAML only without touching robot_description or TF.
+    apply_urdf: false
+
+    # Start with full unfiltered clouds. Enable crops or plane filters later if
+    # ground/walls dominate the scene and cause ambiguous alignments.
+    lidar_crop_enabled: false
+    ground_filter_enabled: false
+    lidar_ground_filter_enabled: false
+    wall_filter_enabled: false
+
+    # Timing and freshness guards:
+    calibration_interval_s: 5.0       # Minimum seconds between automatic calibration passes.
+    max_cloud_age_s: 2.0              # Max local age (s) since this node received a cloud.
+    max_camera_time_difference_s: 0.1 # Max gap (s) between LiDAR and camera header stamps.
+
+    # Multi-resolution voxel sizes (1 representative point per cube):
+    icp_voxel_size_m: 0.05            # Finer cloud (5 cm) used by ICP to refine the pose.
+    fpfh_voxel_size_m: 0.10           # Coarser cloud (10 cm) used by FPFH/RANSAC global search.
+
+    # Registration quality and physical sanity thresholds:
+    icp_max_distance_m: 0.12          # Farthest allowed point pair (12 cm) during ICP.
+    min_points: 30                    # Minimum points per cloud and minimum matches per stage.
+    # Fitness is the fraction of camera points matched to LiDAR (e.g., 40/200 = 0.20).
+    ransac_min_fitness: 0.15          # Require >= 15% coarse overlap before accepting RANSAC.
+    icp_min_fitness: 0.20             # Require >= 20% fine overlap before accepting ICP.
+    icp_max_rmse_m: 0.08              # Reject ICP fits whose inlier RMSE exceeds 8 cm.
+    # Upper bound on physical separation between camera origin and LiDAR origin.
+    # Increase for larger vehicles or rigs with wide sensor spacing.
+    max_camera_lidar_distance_m: 3.0
+
+    # Multi-scan confirmation: require 3 fresh, distinct scan pairs to agree
+    # within 10 cm and 5 deg before saving the first global pose.
+    initial_pose_confirmation_enabled: true
+    initial_pose_confirmations: 3
+    pose_agreement_translation_m: 0.10
+    pose_agreement_rotation_deg: 5.0

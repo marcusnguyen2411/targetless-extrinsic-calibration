@@ -1,0 +1,59 @@
+# Multi-camera profile with live URDF/TF integration (`apply_urdf: true`).
+# Replace the topics, frame IDs, joint names, and crop boxes to match your rig.
+# Sensor drivers must publish raw PointCloud2 scans plus their internal TFs
+# (e.g., base_link -> lidar_link and camera_*_link -> camera_*_optical).
+/**/lidar_camera_registration:
+  ros__parameters:
+    # Reference LiDAR PointCloud2 topic (relative to launch namespace).
+    lidar_topic: sensors/lidar/points
+    # Calibrate both cameras independently against the shared LiDAR cloud.
+    camera_names: [front, left]
+    cameras:
+      front:
+        cloud_topic: sensors/front/depth/points
+        # Upright housing link (URDF joint child link and crop box frame).
+        body_frame: camera_front_link
+        # Existing `fixed` or `floating` joint in the URDF connecting parent -> body_frame.
+        mount_joint: camera_front_mount
+        crop_enabled: true
+        # Inclusive XYZ crop corners in meters in `body_frame` (+X forward, +Y left, +Z up).
+        # Example: keep objects 0.3 m..5.0 m ahead, ±2.0 m sideways, ±1.5 m vertically.
+        box_min_m: [0.3, -2.0, -1.5]
+        box_max_m: [5.0, 2.0, 1.5]
+        rgb: [40, 160, 255]  # Sky blue in RViz overlay.
+      left:
+        cloud_topic: sensors/left/depth/points
+        body_frame: camera_left_link
+        mount_joint: camera_left_mount
+        crop_enabled: true
+        # Each camera can use its own crop range to match its useful depth window.
+        box_min_m: [0.4, -1.5, -1.5]
+        box_max_m: [4.0, 1.5, 1.5]
+        rgb: [50, 220, 80]   # Green in RViz overlay.
+
+    # Upright vehicle frame used for the LiDAR crop box and as the default URDF
+    # `parent_frame` for any camera that does not specify its own parent_frame.
+    reference_frame: base_link
+    lidar_crop_enabled: true
+    # Keep LiDAR points within [-8..8] m X, [-5..5] m Y, [-0.5..4.0] m Z in base_link.
+    lidar_box_min_m: [-8.0, -5.0, -0.5]
+    lidar_box_max_m: [8.0, 5.0, 4.0]
+
+    # Live URDF/TF integration:
+    # Updates each camera's `mount_joint` in `robot_description` via
+    # robot_state_publisher, saves both the expanded URDF and YAML extrinsics,
+    # and restores previously accepted mounts automatically on next startup.
+    apply_urdf: true
+    robot_name: example_rig  # Must match `<robot name="...">` in robot_description.
+    robot_description_topic: robot_description
+    robot_state_publisher_service: robot_state_publisher/set_parameters
+    output_urdf: "~/.ros/lidar_camera_calibration/example_rig_calibrated.urdf"
+    extrinsics_file: "~/.ros/lidar_camera_calibration/example_rig_extrinsics.yaml"
+    restore_calibration_on_startup: true
+
+    # Downsampling, synchronization, and multi-scan confirmation settings:
+    # One voxel keeps one representative point; adjust for your sensors' density.
+    icp_voxel_size_m: 0.05            # Fine cloud (5 cm) for ICP refinement.
+    fpfh_voxel_size_m: 0.10           # Coarse cloud (10 cm) for FPFH/RANSAC search.
+    max_camera_time_difference_s: 0.10 # Require LiDAR and camera stamps within 100 ms.
+    initial_pose_confirmations: 3     # Require 3 fresh scan pairs to agree before committing.

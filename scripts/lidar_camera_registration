@@ -1,0 +1,7 @@
+#!/usr/bin/env python3
+# ROS 2 executable shim installed into lib/lidar_camera_calibration by CMakeLists.txt.
+
+from lidar_camera_calibration.node import main
+
+if __name__ == "__main__":
+    main()
